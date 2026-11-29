@@ -52,6 +52,14 @@ const Ranking = (() => {
     } finally { busyNow = false; }
   }
 
+  // 생성 창이 화면 하단 안내를 가리므로 여기에도 링크를 둔다
+  function contactLinks() {
+    const p = el('p', '', 'text-[11px] text-slate-500 mt-3');
+    const link = (text, href) => { const a = el('a', text, 'underline'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+    p.append(link('개인정보 처리 안내', 'privacy.html'), ' · 문의·삭제 요청: ', link('인스타그램 @_cyan09', 'https://www.instagram.com/_cyan09/'));
+    return p;
+  }
+
   function closeGate() { $r('nickgate').classList.add('hidden'); }
 
   // 로그인했는데 닉네임이 없으면 생성 창을 띄운다
@@ -70,7 +78,8 @@ const Ranking = (() => {
       el('p', '랭킹에 닉네임과 최고 기록이 모두에게 공개됩니다. 실명 등 개인정보는 쓰지 마세요. 랭킹 숨기기는 나중에 할 수 있습니다.', 'text-xs text-slate-400 mt-1'),
       input,
       button('이 닉네임으로 시작', () => createNick(input.value), 'on w-full'),
-      button('만들지 않고 로그아웃', () => Meta.toggleAuth(), 'w-full mt-2'));
+      button('만들지 않고 로그아웃', () => Meta.toggleAuth(), 'w-full mt-2'),
+      contactLinks());
     $r('nickgate').classList.remove('hidden');
   }
 
