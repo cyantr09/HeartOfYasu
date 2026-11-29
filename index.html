@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>월가 입성 테스트: 야수의 심장 vs 유리 멘탈</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+body{font-family:'Noto Sans KR',sans-serif;background:#090d16;color:#e2e8f0}
+.num{font-family:'JetBrains Mono',monospace}
+.box{background:#111827;border:1px solid #1f2937;border-radius:.75rem;padding:.9rem}
+.btn{border-radius:.5rem;padding:.5rem .7rem;font-weight:700;font-size:.8rem;background:#1e293b;border:1px solid #334155}
+.btn:hover:not(:disabled){filter:brightness(1.25)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.on{background:#fbbf24;color:#0f172a;border-color:#fbbf24}
+.h{font-size:.75rem;font-weight:700;color:#94a3b8;margin-bottom:.5rem}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.shake{animation:shake .4s}
+</style>
+</head>
+<body class="min-h-screen">
+<header class="bg-slate-800 border-b border-slate-700 px-4 py-3 flex flex-wrap justify-between gap-2 sticky top-0 z-20">
+  <h1 class="font-black"><span class="bg-amber-400 text-black rounded px-2 py-0.5 text-xs mr-2">야수 터미널</span>월가 입성 테스트 <span class="text-xs text-slate-400 hidden sm:inline">| 야수의 심장 vs 유리 멘탈</span></h1>
+  <div class="num text-xs flex gap-3 items-center"><span>DAY <b id="day" class="text-amber-400 text-base"></b></span><span>목표 <b class="text-emerald-400">$30,000</b></span></div>
+</header>
+
+<main id="dash" class="max-w-7xl mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+  <div class="lg:col-span-12 box border-red-700"><span class="bg-red-600 text-xs font-black rounded px-2 py-1 mr-2">어제의 속보</span><span id="news" class="font-bold text-amber-300 text-sm"></span></div>
+
+  <div class="lg:col-span-7 flex flex-col gap-3">
+    <section class="box">
+      <div class="h">🕗 장전 정보 (오늘 장 마감 때 터질 속보에 대한 힌트)</div>
+      <div id="intel" class="space-y-2 text-sm"></div>
+      <p class="text-[11px] text-slate-500 mt-2">'적중'은 속보의 대상과 방향 기준입니다. 주가는 자체 변동성 때문에 속보와 반대로 갈 수도 있습니다. 정보원별 실력은 직접 파악하세요.</p>
+    </section>
+
+    <section class="box">
+      <div id="stocks" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
+      <div class="flex justify-between items-end gap-2">
+        <div><h2 id="sname" class="text-xl font-black"></h2><p id="sdesc" class="text-xs text-slate-400"></p></div>
+        <div id="sprice" class="num text-2xl font-extrabold"></div>
+      </div>
+      <canvas id="chart" class="w-full h-56 bg-slate-950 rounded-lg my-2 block"></canvas>
+      <div class="flex flex-wrap gap-2 mb-2" id="sides"></div>
+      <div class="flex flex-wrap gap-2 mb-2" id="levs"></div>
+      <p id="warn" class="text-xs text-amber-300 mb-2 num"></p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button class="btn" onclick="openPos(0.25)">현금 25% 진입</button>
+        <button class="btn" onclick="openPos(0.5)">현금 50% 진입</button>
+        <button class="btn bg-emerald-600" onclick="openPos(1)">🔥 풀매수 영끌</button>
+        <button class="btn bg-rose-700" onclick="closeAll()">전부 던지기</button>
+      </div>
+    </section>
+
+    <section class="box"><div class="h">보유 포지션 (강제 청산은 장 마감 가격으로 판정)</div><div id="positions" class="space-y-2 text-xs num"></div></section>
+  </div>
+
+  <div class="lg:col-span-5 flex flex-col gap-3">
+    <section class="box num">
+      <div class="grid grid-cols-2 gap-2">
+        <div><div class="h">총자산</div><div id="total" class="text-2xl font-black"></div><div id="ret" class="text-xs"></div></div>
+        <div><div class="h">현금</div><div id="cash" class="text-2xl font-black text-amber-400"></div></div>
+      </div>
+      <div class="text-xs text-slate-500">원화 약 <span id="krw"></span>만 원 (1달러=1,400원 가정)</div>
+      <div id="mtitle" class="font-black mt-3"></div><div class="bg-slate-800 rounded-full h-3 my-1 overflow-hidden"><div id="mbar" class="h-full transition-all"></div></div><p id="mcomment" class="text-xs text-slate-400 italic"></p>
+    </section>
+    <button id="next" class="btn on !text-base !py-4" onclick="nextDay()"></button>
+    <section class="box"><div class="h">💼 커리어</div><div id="career" class="text-sm"></div></section>
+    <section class="box"><div class="h">📊 실시간 인사평가</div><div id="score" class="text-xs num space-y-1"></div><div class="h mt-3">🎁 보유 특전</div><div id="perks" class="text-xs"></div></section>
+    <section class="box"><div class="h">🏁 입사 동기 랭킹</div><div id="rank" class="text-sm num space-y-1"></div></section>
+    <section class="box"><div class="h">생존 일지</div><div id="log" class="text-xs num space-y-1 max-h-56 overflow-y-auto"></div></section>
+  </div>
+</main>
+
+<div id="toast" class="fixed bottom-5 inset-x-0 mx-auto w-fit max-w-[90%] bg-slate-700 rounded-full px-4 py-2 text-sm font-bold z-50 hidden"></div>
+<div id="modal" class="fixed inset-0 bg-black/85 z-40 hidden overflow-y-auto p-4"><div id="modalBody" class="box max-w-lg mx-auto my-6"></div></div>
+
+<script>
+const INITIAL=10000, MAX_DAYS=12, TARGET=30000, BASE_FEE=0.005, LIQ=0.85;
+
+const STOCKS=[
+ {id:'GAPL',name:'풋사과전자',price:100,vol:.05,trend:.005,desc:'우량주. 지루함이 최대 리스크.'},
+ {id:'FIRE',name:'불타는반도체',price:250,vol:.14,trend:.008,desc:'AI 테마주. 야수의 심장 필수.'},
+ {id:'BOOM',name:'삼배속 불꽃 ETF',price:50,vol:.20,trend:-.005,desc:'횡보해도 녹는 음의 복리 체험장.'},
+ {id:'MUNG',name:'멍멍코인',price:10,vol:.32,trend:-.01,desc:'펀더멘털 0, 짖는 소리 100.'}
+];
+
+// 주제와 방향은 매일 균등 추첨. 플레이어의 자산이나 포지션은 보지 않는다.
+const TOPICS=[
+ {target:'ALL',scheduled:'물가지수 발표',
+  up:{text:'물가 상승세 둔화! 중앙은행 총재 입꼬리 포착, 전 종목 불기둥!',fx:{ALL:.12}},
+  down:{text:'물가 폭발! 중앙은행 총재 "금리 인하? 꿈은 집에서 꾸세요"',fx:{ALL:-.12}}},
+ {target:'GAPL',scheduled:'풋사과전자 신제품 행사',
+  up:{text:'풋사과전자 접는 폰 공개! 지갑도 같이 접힐 가격에 완판',fx:{GAPL:.09}},
+  down:{text:'풋사과전자의 혁신: 카메라 구멍 하나 추가. 객석 침묵',fx:{GAPL:-.09}}},
+ {target:'FIRE',scheduled:'불타는반도체 실적 발표',
+  up:{text:'불타는반도체 CEO, 번쩍이는 새 조끼 입고 역대급 실적 발표!',fx:{FIRE:.24}},
+  down:{text:'불타는반도체 실적은 역대급인데 "재료 소멸"로 떡락!',fx:{FIRE:-.24}}},
+ {target:'BOOM',
+  up:{text:'삼배속 불꽃 ETF에 뭉칫돈 상륙! 불꽃 점화!',fx:{BOOM:.27}},
+  down:{text:'음의 복리 마법 발동! 계좌가 버터처럼 녹습니다',fx:{BOOM:-.27}}},
+ {target:'MUNG',
+  up:{text:"괴짜 재벌 '노필터 회장', 새벽 3시에 \"멍!\" 게시. 코인 광란",fx:{MUNG:.55}},
+  down:{text:"'노필터 회장' \"사실 난 고양이파\". 멍멍코인 개박살",fx:{MUNG:-.45}}},
+ {target:'ALL',
+  up:{text:'🔥 숏 스퀴즈! 공매도 세력의 곡소리가 월가에 진동합니다',fx:{ALL:.15,MUNG:.15}},
+  down:{text:'세력의 설거지 빔 발사! 개미 식판까지 씻겨 나갑니다',fx:{ALL:-.15,MUNG:-.12}}},
+ {target:'BOOM',
+  up:{text:'거래소 전산 복구! 갇혀 있던 매수 주문이 한꺼번에 폭발!',fx:{BOOM:.20}},
+  down:{text:'거래소 전산 장애! 당신이 던지려는 순간 서버가 터졌습니다',fx:{BOOM:-.20,MUNG:-.15}}}
+];
+
+const SOURCES={
+ analyst:{name:'🧐 애널리스트 (무료)',acc:.65},
+ chat:{name:'📱 급등 단톡방',acc:.35},
+ research:{name:'💎 유료 리서치',acc:.80}
+};
+
+const STAGES=[
+ {name:'인턴',sides:['LONG'],levs:[1],goal:11000,deadline:4},
+ {name:'주니어',sides:['LONG','SHORT'],levs:[1],goal:12500,deadline:7},
+ {name:'트레이더',sides:['LONG','SHORT'],levs:[1,2,3,5],goal:16000,deadline:10,mdd:.35},
+ {name:'펀드매니저',sides:['LONG','SHORT'],levs:[1,2,3,5,10]}
+];
+
+const PERKS={
+ funding:{name:'🪙 펀딩비 50% 할인',desc:'남은 기간 펀딩비 절반'},
+ shield:{name:'🛡️ 청산 1회 방어',desc:'청산될 때 증거금의 50% 회수'},
+ verify:{name:'🔍 찌라시 감별 1회',desc:'정보 하나의 진위 확인'},
+ fee:{name:'✂️ 수수료 50% 할인',desc:'남은 기간 진입·청산 수수료 절반'},
+ coupon:{name:'🎟️ 리서치 이용권 2장',desc:'유료 리서치 2회 무료'}
+};
+
+let S, toastTimer;
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const money=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const signed=v=>(v>=0?'+':'-')+money(Math.abs(v));
+const pct=v=>(v*100).toFixed(1)+'%';
+const stock=id=>S.stocks.find(s=>s.id===id);
+const feeRate=()=>BASE_FEE*(S.passive.fee?.5:1);
+const fundRate=l=>(l>=10?.035:l>=5?.015:l>=2?.008:0)*(S.passive.funding?.5:1);
+// 1배 숏도 가격이 급등하면 증거금이 바닥나므로 청산 대상
+const liqPrice=(p,side,l)=>(l<=1&&side==='LONG')?null:p*(1+(side==='SHORT'?1:-1)*LIQ/l);
+const pnl=(p,price)=>(p.side==='LONG'?price-p.entry:p.entry-price)*p.qty;
+const equity=p=>Math.max(0,p.margin+pnl(p,stock(p.stockId).price));
+const totalAssets=()=>S.cash+S.positions.reduce((a,p)=>a+equity(p),0);
+const researchCost=()=>Math.max(150,Math.round(totalAssets()*.02));
+
+function rollEvent(){
+  const topic=pick(TOPICS), dir=Math.random()<.5?'up':'down';
+  return {topic,dir,target:topic.target,...topic[dir]};
+}
+function makeTip(key){
+  const truth={target:S.event.target,dir:S.event.dir};
+  const correct=Math.random()<SOURCES[key].acc;
+  let t=truth;
+  if(!correct){
+    if(key==='chat'){
+      const all=[];
+      ['ALL',...STOCKS.map(s=>s.id)].forEach(target=>['up','down'].forEach(dir=>{
+        if(target!==truth.target||dir!==truth.dir) all.push({target,dir});
+      }));
+      t=pick(all);
+    } else t={target:truth.target,dir:truth.dir==='up'?'down':'up'};
+  }
+  return {...t,correct,verified:false};
+}
+function tipText(key,t){
+  const who=t.target==='ALL'?'시장 전체':stock(t.target).name;
+  const up=t.dir==='up';
+  if(key==='chat') return up?`"형만 믿어. ${who} 내일 우주 간다. 안 타면 평생 후회 🚀"`:`"긴급!! ${who} 내일 지하실 뚫림. 당장 던져 💣"`;
+  return `${who} ${up?'📈 상승':'📉 하락'} 재료 예상`;
+}
+function startDay(){
+  S.event=rollEvent();
+  S.tips={analyst:makeTip('analyst'),chat:makeTip('chat')};
+}
+
+function newGame(){
+  S={day:1,cash:INITIAL,stocks:STOCKS.map(s=>({...s,history:[s.price]})),positions:[],sel:'GAPL',side:'LONG',lev:1,
+     stage:0,perks:{shield:0,verify:0,coupon:0},passive:{},offer:null,over:false,
+     curve:[INITIAL],peak:INITIAL,mdd:0,liqs:0,conc:[],trades:[],record:{},nextId:1,
+     rivals:[{name:'🐢 존버 김대리',v:INITIAL},{name:'🦍 풀레버 박사원',v:INITIAL},{name:'🤓 모범생 이주임',v:INITIAL}]};
+  Object.keys(SOURCES).forEach(k=>S.record[k]={hit:0,n:0});
+  $('log').innerHTML=''; $('modal').classList.add('hidden');
+  $('news').textContent='신입 여러분, 환영합니다. 12일 뒤 책상이 남아 있길 바랍니다.';
+  startDay(); log('계좌 개설. 예수금 $10,000. 직급: 인턴'); render();
+}
+
+function toast(m){const e=$('toast');e.textContent=m;e.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),2500);}
+function log(m){const d=document.createElement('div');d.textContent=`[D${S.day}] ${m}`;$('log').prepend(d);}
+const busy=()=>S.over||S.offer;
+function updateMDD(){const v=totalAssets();S.peak=Math.max(S.peak,v);S.mdd=Math.max(S.mdd,(S.peak-v)/S.peak);}
+
+function openPos(ratio){
+  if(busy())return;
+  const st=STAGES[S.stage], s=stock(S.sel);
+  if(!st.sides.includes(S.side)||!st.levs.includes(S.lev))return toast('아직 해금되지 않았습니다.');
+  const spend=S.cash*ratio, margin=spend/(1+S.lev*feeRate());
+  if(margin<1)return toast('현금이 부족합니다.');
+  const notional=margin*S.lev, openFee=notional*feeRate();
+  S.cash=Math.max(0,S.cash-spend);
+  S.positions.push({id:S.nextId++,stockId:s.id,side:S.side,lev:S.lev,margin,notional,qty:notional/s.price,entry:s.price,
+    liq:liqPrice(s.price,S.side,S.lev),day:S.day,cost:margin,openFee,funding:0});
+  log(`${s.name} ${S.side} ${S.lev}x 진입, 증거금 ${money(margin)}`);
+  updateMDD(); render();
+}
+
+function settle(id,mode){
+  const i=S.positions.findIndex(p=>p.id===id); if(i<0)return;
+  const p=S.positions[i], s=stock(p.stockId);
+  let back, label='청산';
+  if(mode==='liq'){
+    S.liqs++;
+    if(S.perks.shield>0){S.perks.shield--;back=p.cost*.5;label='🛡️ 청산 방어';}
+    else{back=0;label='💥 강제 청산';}
+  } else back=Math.max(0,equity(p)-p.notional*feeRate());
+  S.positions.splice(i,1); S.cash+=back;
+  // 순손익 = 회수금 - 최초 증거금 - 진입 수수료 - 펀딩비(현금 납부분)
+  const net=back-p.cost-p.openFee-p.funding;
+  S.trades.push({net,text:`D${p.day} ${s.name} ${p.side} ${p.lev}x (${label})`});
+  log(`${label}: ${s.name} ${p.side} ${p.lev}x, 순손익 ${signed(net)}`);
+}
+function closeOne(id){if(busy())return;settle(id,'manual');updateMDD();render();}
+function closeAll(){if(busy())return;if(!S.positions.length)return toast('던질 것도 없습니다.');S.positions.map(p=>p.id).forEach(id=>settle(id,'manual'));updateMDD();render();}
+
+function buyResearch(){
+  if(busy()||S.tips.research)return;
+  if(S.perks.coupon>0)S.perks.coupon--;
+  else{const c=researchCost();if(S.cash<c)return toast('리서치 살 돈도 없습니다.');S.cash-=c;log(`유료 리서치 구매 -${money(c)}`);}
+  S.tips.research=makeTip('research'); updateMDD(); render();
+}
+function verify(key){
+  if(busy()||S.perks.verify<1||!S.tips[key]||S.tips[key].verified)return;
+  S.perks.verify--;S.tips[key].verified=true;render();
+}
+
+// 라이벌은 같은 시세와 같은 방식의 정보를 쓴다. 매일 포지션을 새로 잡는 단순 모델.
+function moveRivals(moves,tips){
+  const [hold,yolo,nerd]=S.rivals;
+  const avg=S.stocks.reduce((a,s)=>a+s.history.at(-1)/s.history[0],0)/S.stocks.length;
+  hold.v=INITIAL*(1-BASE_FEE)*avg;
+  const trade=(r,tip,frac,lev)=>{
+    const id=tip.target==='ALL'?'FIRE':tip.target;
+    const side=tip.dir==='up'||S.stage<1?1:-1;
+    if(S.stage<1&&tip.dir==='down')return;
+    const L=S.stage<2?1:S.stage<3?Math.min(lev,5):lev;
+    const m=moves[id]*side, used=r.v*frac;
+    const r1=m<=-LIQ/L?-1:Math.max(-1,m*L);
+    r.v=Math.max(0,r.v+used*(r1-L*BASE_FEE*2-(L>=10?.035:L>=5?.015:L>=2?.008:0)));
+  };
+  trade(yolo,tips.chat,.9,10);
+  trade(nerd,tips.analyst,.4,2);
+}
+
+function nextDay(){
+  if(busy())return;
+  const ev=S.event, tips=S.tips, before=totalAssets();
+  if(S.positions.length){
+    const by={};S.positions.forEach(p=>by[p.stockId]=(by[p.stockId]||0)+p.margin);
+    S.conc.push(Math.min(1,Math.max(...Object.values(by))/before));
+  }
+  Object.entries(tips).forEach(([k,t])=>{S.record[k].n++;if(t.correct)S.record[k].hit++;});
+
+  const moves={};
+  S.stocks.forEach(s=>{
+    let m=(Math.random()*2-1)*s.vol+s.trend+(ev.fx.ALL||0)+(ev.fx[s.id]||0);
+    m=Math.max(-.75,Math.min(1.5,m));
+    const old=s.price;
+    s.price=Math.max(.5,+(old*(1+m)).toFixed(2));
+    s.history.push(s.price);
+    moves[s.id]=s.price/old-1;
+  });
+  $('news').textContent=ev.text; log('📰 '+ev.text);
+  const result=Object.entries(tips).map(([k,t])=>`${SOURCES[k].name.split(' (')[0]} ${t.correct?'⭕':'❌'}`).join(' / ');
+  log('정보 채점: '+result);
+
+  let shock=false;
+  S.positions.map(p=>p.id).forEach(id=>{
+    const p=S.positions.find(x=>x.id===id), price=stock(p.stockId).price;
+    const fee=p.notional*fundRate(p.lev);
+    const paid=Math.min(S.cash,fee);
+    S.cash-=paid;p.funding+=paid;p.margin=Math.max(0,p.margin-(fee-paid));
+    const hit=p.liq!==null&&(p.side==='LONG'?price<=p.liq:price>=p.liq);
+    if(hit||equity(p)<=.01){settle(id,'liq');shock=true;}
+  });
+  updateMDD(); moveRivals(moves,tips); S.curve.push(totalAssets());
+  if(shock){const d=$('dash');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');}
+
+  if(totalAssets()<1000)return endGame(true);
+  if(S.day>=MAX_DAYS)return endGame(false);
+  S.day++; checkPromotion(); startDay();
+  if([4,7,10].includes(S.day)) S.offer=Object.keys(PERKS)
+     .filter(k=>!S.passive[k]).sort(()=>Math.random()-.5).slice(0,3);
+  render(); if(S.offer)showOffer();
+}
+
+// 목표 달성 시 조기 승진(리서치 이용권 지급), 기한이 되면 보상 없이 자동 승진
+function checkPromotion(){
+  const st=STAGES[S.stage]; if(!st.goal)return;
+  const earned=totalAssets()>=st.goal&&(!st.mdd||S.mdd<=st.mdd);
+  if(!earned&&S.day<st.deadline)return;
+  S.stage++; if(earned)S.perks.coupon++;
+  const m=earned?`🎉 실력으로 ${STAGES[S.stage].name} 승진! 리서치 이용권 +1`:`😮‍💨 인력난으로 ${STAGES[S.stage].name} 승진. 보너스는 없습니다.`;
+  log(m);toast(m);
+}
+
+function showOffer(){
+  $('modalBody').innerHTML=`<h2 class="text-xl font-black mb-3">🎁 특전 카드 1장 선택</h2>`+
+    S.offer.map(k=>`<button class="btn w-full text-left mb-2" onclick="takePerk('${k}')"><b>${PERKS[k].name}</b><br><span class="text-slate-400">${PERKS[k].desc}</span></button>`).join('');
+  $('modal').classList.remove('hidden');
+}
+function takePerk(k){
+  if(!S.offer||!S.offer.includes(k))return;
+  if(k==='funding'||k==='fee')S.passive[k]=true;else S.perks[k]+=k==='coupon'?2:1;
+  S.offer=null;$('modal').classList.add('hidden');log('특전 획득: '+PERKS[k].name);render();
+}
+
+function scores(v){
+  const ret=Math.round(v<INITIAL?40*v/INITIAL:Math.min(100,40+60*(v-INITIAL)/(TARGET-INITIAL)));
+  const avgConc=S.conc.length?S.conc.reduce((a,b)=>a+b,0)/S.conc.length:0;
+  const ddPen=Math.min(60,Math.max(0,S.mdd-.10)*120);
+  const liqPen=Math.min(45,S.liqs*15);
+  const concPen=Math.max(0,avgConc-.5)*50;
+  return {ret,risk:Math.round(Math.max(0,100-ddPen-liqPen-concPen)),avgConc};
+}
+
+function endGame(bankrupt){
+  S.over=true;
+  S.positions.map(p=>p.id).forEach(id=>settle(id,'manual'));
+  updateMDD();
+  const v=totalAssets(); S.curve[S.curve.length-1]=v; render();
+  const {ret,risk}=scores(v);
+  let title,comment,job;
+  if(bankrupt) [title,comment,job]=['💀 파산: 영구 출입금지','"자네 계좌는 투자가 아니라 기부였네. 세력들이 감사패를 보냈더군."','세력 전용 ATM'];
+  else if(S.conc.length<3) [title,comment,job]=['🪑 관망 전문가 불합격','"12일 동안 구경만 했나? 입장료를 받았어야 했어."','월가 관광 가이드'];
+  else if(v>=TARGET&&risk>=60) [title,comment,job]=['🏆 최종 합격','"돈도 벌고 살아남기까지? 내 자리가 위험하군."','차기 펀드매니저'];
+  else if(v>=20000&&risk<60) [title,comment,job]=['🎰 도박꾼 엔딩 (불합격)','"수익은 화끈한데 운전이 만취 수준이야. 우리 돈은 못 맡기네."','카지노 VIP 고객'];
+  else if(v>=11000&&risk>=75) [title,comment,job]=['🛡️ 리스크 매니저 특채','"대박은 못 냈지만 사고도 안 쳤군. 저 야수들 목줄을 맡아 주게."','리스크 관리팀'];
+  else if(v<INITIAL) [title,comment,job]=['❌ 최종 불합격','"원금보다 이력서가 더 얇아졌군. 매수 버튼부터 압수하겠네."','수수료 납부 우수고객'];
+  else [title,comment,job]=['⚠️ 실적 미달 불합격','"나쁘진 않아. 문제는 좋지도 않다는 거지."','탕비실 간식 펀드 운용역'];
+
+  const worst=S.trades.filter(t=>t.net<0).sort((a,b)=>a.net-b.net)[0];
+  const rows=[...S.rivals,{name:'⭐ 나',v}].sort((a,b)=>b.v-a.v);
+  $('modalBody').innerHTML=`
+   <p class="text-xs text-slate-400">블랙타이거 캐피탈 · 강철황소 증권 채용위원회</p>
+   <h2 class="text-2xl font-black my-1">${title}</h2>
+   <p class="num">${money(v)} (${pct(v/INITIAL-1)})</p>
+   <p class="num text-sm">수익 ${ret}점 · 위험관리 ${risk}점 · 최대 낙폭 ${pct(S.mdd)} · 청산 ${S.liqs}회</p>
+   <p class="my-3 text-amber-300">${comment}</p><p class="text-sm mb-3">추천 진로: <b>${job}</b></p>
+   <div class="h">📈 자산 곡선</div><canvas id="curve" class="w-full h-32 bg-slate-950 rounded block"></canvas>
+   <div class="h mt-3">🤦 최악의 결정</div><p class="text-sm">${worst?`${worst.text}: ${signed(worst.net)}`:'손실 거래 없음'}</p>
+   <div class="h mt-3">🕵️ 정보원의 정체 (설계 적중률 / 이번 판 실적)</div>
+   ${Object.entries(SOURCES).map(([k,s])=>`<p class="text-sm">${s.name}: ${s.acc*100}% / ${S.record[k].hit}승 ${S.record[k].n-S.record[k].hit}패</p>`).join('')}
+   <div class="h mt-3">🏁 최종 순위</div>${rows.map((r,i)=>`<p class="text-sm num">${i+1}위 ${r.name} ${money(r.v)}</p>`).join('')}
+   <button class="btn on w-full mt-4" onclick="newGame()">다시 도전 (이번엔 진짜 다름)</button>`;
+  $('modal').classList.remove('hidden');
+  line($('curve'),S.curve);
+}
+
+function line(c,data,liqs=[]){
+  const w=c.clientWidth||300,h=c.clientHeight||150,d=window.devicePixelRatio||1;
+  c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);
+  const all=[...data,...liqs],lo=Math.min(...all)*.95,hi=Math.max(...all)*1.05;
+  const Y=v=>h-8-(v-lo)/(hi-lo||1)*(h-20), X=i=>8+i/Math.max(1,data.length-1)*(w-70);
+  x.setLineDash([4,4]);x.strokeStyle='#f43f5e';
+  liqs.forEach(v=>{x.beginPath();x.moveTo(8,Y(v));x.lineTo(w-62,Y(v));x.stroke();});
+  x.setLineDash([]);x.strokeStyle=data.at(-1)>=data[0]?'#34d399':'#fb7185';x.lineWidth=2.5;x.beginPath();
+  data.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.stroke();
+  x.fillStyle='#fbbf24';x.beginPath();x.arc(X(data.length-1),Y(data.at(-1)),4,0,7);x.fill();
+  x.fillStyle='#94a3b8';x.font='10px monospace';
+  [Math.max(...data),Math.min(...data)].forEach(v=>x.fillText('$'+v.toFixed(0),w-56,Y(v)+3));
+}
+
+function render(){
+  const st=STAGES[S.stage], s=stock(S.sel), v=totalAssets();
+  if(!st.sides.includes(S.side))S.side='LONG';
+  if(!st.levs.includes(S.lev))S.lev=1;
+  $('day').textContent=`${S.day}/${MAX_DAYS}`;
+  const sched=S.event.topic.scheduled;
+  $('intel').innerHTML=`<div class="bg-slate-900 rounded p-2">📅 <b>공식 일정:</b> ${sched?`오늘 장 마감 때 ${sched} (결과는 미정)`:'예정된 일정 없음'}</div>`+
+   Object.entries(SOURCES).map(([k,src])=>{
+    const t=S.tips[k], r=S.record[k];
+    const body=t?tipText(k,t)+(t.verified?` <b class="${t.correct?'text-emerald-400':'text-rose-400'}">${t.correct?'[진짜]':'[가짜]'}</b>`:'')
+      :`<button class="btn" onclick="buyResearch()">${S.perks.coupon?'이용권으로 열람':'구매 '+money(researchCost())}</button>`;
+    const vb=t&&!t.verified&&S.perks.verify?` <button class="btn" onclick="verify('${k}')">🔍 감별</button>`:'';
+    return `<div class="bg-slate-900 rounded p-2"><div class="text-xs text-slate-400">${src.name} · 지난 성적 ${r.hit}승 ${r.n-r.hit}패</div>${body}${vb}</div>`;
+  }).join('');
+
+  $('stocks').innerHTML=S.stocks.map(q=>{
+    const ch=q.history.length>1?q.price/q.history.at(-2)-1:0;
+    return `<button class="btn text-left ${q.id===S.sel?'!border-amber-400':''}" onclick="S.sel='${q.id}';render()">${q.name}${S.positions.some(p=>p.stockId===q.id)?' 📌':''}<br><span class="num">$${q.price.toFixed(2)}</span> <span class="${ch>0?'text-emerald-400':ch<0?'text-rose-400':''}">${pct(ch)}</span></button>`;
+  }).join('');
+  $('sname').textContent=`${s.name} (${s.id})`;$('sdesc').textContent=s.desc;$('sprice').textContent='$'+s.price.toFixed(2);
+  $('sides').innerHTML=['LONG','SHORT'].map(d=>`<button class="btn flex-1 ${S.side===d?'on':''}" ${st.sides.includes(d)?'':'disabled'} onclick="S.side='${d}';render()">${d}${st.sides.includes(d)?'':' 🔒'}</button>`).join('');
+  $('levs').innerHTML=[1,2,3,5,10].map(l=>`<button class="btn flex-1 num ${S.lev===l?'on':''}" ${st.levs.includes(l)?'':'disabled'} onclick="S.lev=${l};render()">${l}x${st.levs.includes(l)?'':'🔒'}</button>`).join('');
+  const lq=liqPrice(s.price,S.side,S.lev);
+  $('warn').textContent=`청산가 ${lq===null?'없음':'$'+lq.toFixed(2)} · 펀딩비 ${pct(fundRate(S.lev))}/일 · 수수료 편도 ${(feeRate()*100).toFixed(2)}%`;
+
+  $('positions').innerHTML=S.positions.length?S.positions.map(p=>{
+    const q=stock(p.stockId),g=pnl(p,q.price);
+    return `<div class="bg-slate-950 rounded p-2 flex justify-between gap-2"><div><b>${q.name} ${p.side} ${p.lev}x</b><br>증거금 ${money(p.margin)} · 진입 $${p.entry.toFixed(2)} · 청산 ${p.liq===null?'없음':'$'+p.liq.toFixed(2)}<br><span class="${g>=0?'text-emerald-400':'text-rose-400'}">평가손익 ${signed(g)}</span></div><button class="btn" onclick="closeOne(${p.id})">청산</button></div>`;
+  }).join(''):'<p class="text-slate-500">포지션 없음. 현금도 포지션입니다.</p>';
+
+  $('total').textContent=money(v);$('cash').textContent=money(S.cash);
+  $('ret').textContent=pct(v/INITIAL-1);$('ret').className='text-xs '+(v>=INITIAL?'text-emerald-400':'text-rose-400');
+  const r=v/INITIAL;
+  const m=r>=1.5?['👑 월가의 포식자','"점심값? 그냥 식당을 사지 뭐."']:r>=1?['😎 근거 없는 자신감','"이게 바로 실력이지. 운? 그게 뭔데?"']:
+    r>=.75?['😰 손절 못 한 개미','"이건 손실이 아니라 장기투자야."']:r>=.45?['🙏 기도매매법 창시자','"차트님, 한 번만 위로 가 주세요."']:
+    ['🤡 시장의 기부천사','"세력님, 제 돈으로 맛있는 거 사 드세요."'];
+  const mental=Math.max(0,Math.min(100,Math.round(r*70)));
+  $('mbar').style.width=mental+'%';$('mbar').style.background=mental>=60?'#10b981':mental>=40?'#f59e0b':'#f43f5e';
+  $('krw').textContent=Math.round(v*1400/10000).toLocaleString();
+  $('mtitle').textContent=m[0];$('mcomment').textContent=m[1];
+
+  $('career').innerHTML=`<p>${STAGES.map((x,i)=>i===S.stage?`<b class="text-amber-400">${x.name}</b>`:x.name).join(' → ')}</p>`+
+   (st.goal?`<p class="text-xs text-slate-400 mt-1">조기 승진: 총자산 ${money(st.goal)}${st.mdd?`, 최대 낙폭 ${st.mdd*100}% 이내`:''} (다음 날 심사)<br>미달해도 Day ${st.deadline}에 자동 승진</p>`:'<p class="text-xs mt-1">모든 기능 해금</p>');
+  const sc=scores(v);
+  $('score').innerHTML=`<p>수익 ${sc.ret}점 / 위험관리 ${S.conc.length?sc.risk+'점':'평가 전'}</p><p>최대 낙폭 ${pct(S.mdd)} · 청산 ${S.liqs}회 · 평균 최대 종목 비중 ${pct(sc.avgConc)}</p><p class="text-slate-500">감점: 낙폭 10% 초과, 청산 1회당 15점, 한 종목 비중 50% 초과</p>`;
+  const owned=[...Object.keys(S.passive).map(k=>PERKS[k].name),...Object.entries(S.perks).filter(([,n])=>n>0).map(([k,n])=>`${PERKS[k].name.replace(/ \d.*$/,'')} ×${n}`)];
+  $('perks').textContent=owned.join(' / ')||'없음 (Day 4, 7, 10에 선택)';
+  $('rank').innerHTML=[...S.rivals,{name:'⭐ 나',v}].sort((a,b)=>b.v-a.v).map((x,i)=>`<p>${i+1}위 ${x.name} <b>${money(x.v)}</b></p>`).join('');
+  $('next').textContent=S.day<MAX_DAYS?`🔔 장 마감 (Day ${S.day} 결과 확인)`:'🔔 마지막 장 마감 & 채용 심사';
+  $('next').disabled=!!S.over;
+  line($('chart'),s.history,S.positions.filter(p=>p.stockId===s.id&&p.liq!==null).map(p=>p.liq));
+}
+
+window.addEventListener('DOMContentLoaded',newGame);
+window.addEventListener('resize',()=>S&&render());
+</script>
+</body>
+</html>
