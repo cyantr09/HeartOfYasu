@@ -45,7 +45,7 @@ const Meta = (() => {
     db.auth.onAuthStateChange((_event, session) => {
       const next = session?.user || null, changed = next?.id !== user?.id;
       user = next; button();
-      if (changed) { synced = false; if (user) setTimeout(pull, 0); }
+      if (changed) { synced = false; Ranking.closeGate(); if (user) setTimeout(() => { pull(); Ranking.ensureNick(); }, 0); }
     });
   }
   async function toggleAuth() {

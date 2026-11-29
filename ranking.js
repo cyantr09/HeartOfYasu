@@ -15,7 +15,7 @@ const Ranking = (() => {
   async function fetchMine() {
     const { db, user } = Meta.session();
     if (!db || !user) return { row: null };
-    const { data, error } = await db.from('rankings').select('nickname,score,risk,title').eq('user_id', user.id).maybeSingle();
+    const { data, error } = await db.from('rankings').select('nickname,score,risk,title,hidden').eq('user_id', user.id).maybeSingle();
     return { row: data || null, error };
   }
 
@@ -31,30 +31,55 @@ const Ranking = (() => {
     if (res.error) toast('랭킹 등록 실패');
   }
 
-  async function saveNick(value) {
+  // 첫 로그인 때 한 번만 만든다. 변경과 삭제는 DB에서도 막혀 있다
+  async function createNick(value) {
     const { db, user } = Meta.session();
     const nickname = value.trim();
     if (!db || !user || busyNow) return;
     if (!NICK.test(nickname)) return toast('닉네임은 한글·영문·숫자·_ 2~12자입니다.');
+    if (!confirm(`닉네임 "${nickname}"(으)로 정할까요?\n한 번 정하면 바꿀 수 없습니다.`)) return;
     busyNow = true;
     try {
-      const current = await fetchMine();
-      if (current.error) return toast('랭킹 서버에 연결하지 못했습니다.');
-      const stamp = { nickname, updated_at: new Date().toISOString() };
-      const { error } = current.row
-        ? await db.from('rankings').update(stamp).eq('user_id', user.id)
-        : await db.from('rankings').insert({ user_id: user.id, ...stamp });
-      if (error) return toast(error.code === '23505' ? '이미 사용 중인 닉네임입니다.' : '닉네임 저장 실패');
-      await sync(); toast('닉네임을 저장했습니다.'); await render();
+      const { error } = await db.from('rankings').insert({ user_id: user.id, nickname });
+      if (error) {
+        if (error.code !== '23505') return toast('닉네임 저장 실패');
+        // 다른 탭에서 이미 만든 경우와 이름 중복을 구분
+        const again = await fetchMine();
+        if (!again.row) return toast('이미 사용 중인 닉네임입니다.');
+      }
+      closeGate(); await sync(); toast('닉네임이 등록됐습니다.');
+      if (!$r('ranking').classList.contains('hidden')) await render();
     } finally { busyNow = false; }
   }
 
-  async function remove() {
+  function closeGate() { $r('nickgate').classList.add('hidden'); }
+
+  // 로그인했는데 닉네임이 없으면 생성 창을 띄운다
+  async function ensureNick() {
+    const { user } = Meta.session();
+    if (!user) return closeGate();
+    const { row, error } = await fetchMine();
+    if (error) return toast('닉네임 정보를 불러오지 못했습니다.');
+    if (Meta.session().user?.id !== user.id) return;
+    if (row) { closeGate(); return sync(); }
+    const input = el('input', undefined, 'w-full bg-slate-950 border border-slate-600 rounded px-3 py-3 text-base my-3');
+    input.id = 'nick'; input.maxLength = 12; input.placeholder = '한글·영문·숫자·_ 2~12자';
+    $r('nickBody').replaceChildren(
+      el('h2', '🪪 야수 닉네임 만들기', 'text-xl font-black mb-2'),
+      el('p', '⚠️ 닉네임은 한 번 정하면 바꿀 수 없습니다.', 'text-sm font-bold text-rose-400'),
+      el('p', '랭킹에 닉네임과 최고 기록이 모두에게 공개됩니다. 실명 등 개인정보는 쓰지 마세요. 랭킹 숨기기는 나중에 할 수 있습니다.', 'text-xs text-slate-400 mt-1'),
+      input,
+      button('이 닉네임으로 시작', () => createNick(input.value), 'on w-full'),
+      button('만들지 않고 로그아웃', () => Meta.toggleAuth(), 'w-full mt-2'));
+    $r('nickgate').classList.remove('hidden');
+  }
+
+  async function setHidden(hidden) {
     const { db, user } = Meta.session();
-    if (!db || !user || !confirm('랭킹에서 내 닉네임과 기록을 삭제할까요?')) return;
-    const { error } = await db.from('rankings').delete().eq('user_id', user.id);
-    if (error) return toast('삭제 실패');
-    mine = null; toast('랭킹에서 삭제했습니다.'); await render();
+    if (!db || !user) return;
+    const { error } = await db.from('rankings').update({ hidden }).eq('user_id', user.id);
+    if (error) return toast('설정 저장 실패');
+    toast(hidden ? '랭킹에서 숨겼습니다.' : '랭킹에 다시 표시합니다.'); await render();
   }
 
   async function render() {
@@ -67,7 +92,7 @@ const Ranking = (() => {
     body.replaceChildren(head, note, el('p', '불러오는 중...'), close);
 
     const [top, me] = await Promise.all([
-      db.from('rankings').select('user_id,nickname,score,risk,title').not('score', 'is', null)
+      db.from('rankings').select('user_id,nickname,score,risk,title').not('score', 'is', null).eq('hidden', false)
         .order('score', { ascending: false }).order('updated_at', { ascending: true }).limit(50),
       fetchMine()
     ]);
@@ -75,21 +100,18 @@ const Ranking = (() => {
     mine = me.row;
 
     const box = el('div', undefined, 'bg-slate-900 rounded p-2 mb-3');
-    if (!user) box.append(el('p', '구글 로그인 후 닉네임을 정하면 랭킹에 참여할 수 있습니다.', 'text-sm'));
+    if (!user) box.append(el('p', '구글 로그인 후 닉네임을 만들면 랭킹에 참여할 수 있습니다.', 'text-sm'));
+    else if (!mine) box.append(button('닉네임 만들기', ensureNick, 'on w-full'));
     else {
-      const input = el('input', undefined, 'flex-1 min-w-0 bg-slate-950 border border-slate-600 rounded px-2 py-2 text-base');
-      input.id = 'nick'; input.maxLength = 12; input.placeholder = '닉네임 2~12자'; input.value = mine?.nickname || '';
-      const row = el('div', undefined, 'flex gap-2');
-      row.append(input, button(mine ? '닉네임 변경' : '닉네임 등록', () => saveNick(input.value), 'on'));
-      box.append(row, el('p', '닉네임과 최고 기록은 모두에게 공개됩니다. 실명 등 개인정보는 쓰지 마세요.', 'text-[11px] text-slate-500 mt-1'));
-      if (mine) {
-        let status = '아직 등록된 기록이 없습니다. 한 판을 끝내면 올라갑니다.';
-        if (mine.score !== null) {
-          const above = await db.from('rankings').select('user_id', { count: 'exact', head: true }).gt('score', mine.score);
-          status = `${above.error ? '' : `내 순위 ${above.count + 1}위 · `}$${Number(mine.score).toLocaleString()}`;
-        }
-        box.append(el('p', status, 'text-sm text-amber-300 mt-2'), button('랭킹에서 삭제', remove, 'mt-2'));
+      box.append(el('p', `🪪 ${mine.nickname} (변경 불가)`, 'font-bold text-sm'));
+      let status = '아직 등록된 기록이 없습니다. 한 판을 끝내면 올라갑니다.';
+      if (mine.hidden) status = '랭킹에서 숨긴 상태입니다.';
+      else if (mine.score !== null) {
+        const above = await db.from('rankings').select('user_id', { count: 'exact', head: true }).gt('score', mine.score).eq('hidden', false);
+        status = `${above.error ? '' : `내 순위 ${above.count + 1}위 · `}$${Number(mine.score).toLocaleString()}`;
       }
+      box.append(el('p', status, 'text-sm text-amber-300 mt-2'),
+        button(mine.hidden ? '랭킹에 다시 표시' : '랭킹에서 숨기기', () => setHidden(!mine.hidden), 'mt-2'));
     }
 
     const list = el('div', undefined, 'space-y-1');
@@ -111,5 +133,5 @@ const Ranking = (() => {
     $r('ranking').classList.remove('hidden');
     await sync(); await render();
   }
-  return { open, sync, saveNick };
+  return { open, sync, createNick, ensureNick, closeGate };
 })();
