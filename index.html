@@ -25,7 +25,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#090d16;color:#e2e8f0}
 <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 flex flex-wrap justify-between gap-2 sticky top-0 z-20">
   <h1 class="font-black"><span class="bg-amber-400 text-black rounded px-2 py-0.5 text-xs mr-2">야수 터미널</span>월가 입성 테스트 <span class="text-xs text-slate-400 hidden sm:inline">| 야수의 심장 vs 유리 멘탈</span></h1>
   <div class="num text-xs flex gap-3 items-center"><span>DAY <b id="day" class="text-amber-400 text-base"></b></span><span>목표 <b class="text-emerald-400">$30,000</b></span>
-    <button class="btn" onclick="Meta.showTitles()">🏅 칭호</button><button id="auth" class="btn" onclick="Meta.toggleAuth()">구글 로그인</button></div>
+    <button class="btn" onclick="Ranking.open()">🏆 랭킹</button><button class="btn" onclick="Meta.showTitles()">🏅 칭호</button><button id="auth" class="btn" onclick="Meta.toggleAuth()">구글 로그인</button></div>
 </header>
 
 <main id="dash" class="max-w-7xl mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -81,6 +81,8 @@ body{font-family:'Noto Sans KR',sans-serif;background:#090d16;color:#e2e8f0}
 <footer class="text-center text-[11px] text-slate-500 p-4">가상의 게임이며 등장하는 회사·종목은 허구입니다. 투자 조언이 아닙니다. 게임 속 돈과 칩은 현금 가치가 없으며 구매·환전할 수 없습니다.</footer>
 <div id="war" class="fixed inset-0 bg-black/95 z-[45] hidden overflow-y-auto p-4"><div id="warBody" class="box max-w-lg mx-auto my-6"></div></div>
 <div id="titles" class="fixed inset-0 bg-black/90 z-[46] hidden overflow-y-auto p-4"><div id="titlesBody" class="box max-w-lg mx-auto my-6"></div></div>
+
+<div id="ranking" class="fixed inset-0 bg-black/90 z-[47] hidden overflow-y-auto p-4"><div id="rankBody" class="box max-w-lg mx-auto my-6"></div></div>
 
 <div id="toast" class="fixed bottom-5 inset-x-0 mx-auto w-fit max-w-[90%] bg-slate-700 rounded-full px-4 py-2 text-sm font-bold z-50 hidden"></div>
 <div id="modal" class="fixed inset-0 bg-black/85 z-40 hidden overflow-y-auto p-4"><div id="modalBody" class="box max-w-lg mx-auto my-6"></div></div>
@@ -400,7 +402,7 @@ function endGame(bankrupt){
   else if(earned<INITIAL) [title,comment,job]=['❌ 최종 불합격','"원금보다 이력서가 더 얇아졌군. 매수 버튼부터 압수하겠네."','수수료 납부 우수고객'];
   else [title,comment,job]=['⚠️ 실적 미달 불합격','"나쁘진 않아. 문제는 좋지도 않다는 거지."','탕비실 간식 펀드 운용역'];
 
-  Meta.record(title,v);
+  Meta.record(title,v,S.conc.length>=3?{score:earned,risk}:null); // 관망만 한 판은 랭킹 제외
   const warBtn=Meta.warUnlocked()?`<button class="btn bg-rose-700 w-full mt-3" onclick="War.open()">🃏 꾼들의 전쟁 입장</button>`:'';
   const worst=S.trades.filter(t=>t.net<0).sort((a,b)=>a.net-b.net)[0];
   const rows=[...S.rivals,{name:'⭐ 나',v}].sort((a,b)=>b.v-a.v);
@@ -416,7 +418,7 @@ function endGame(bankrupt){
    <div class="h mt-3">🕵️ 정보원의 정체 (설계 적중률 / 이번 판 실적)</div>
    ${Object.entries(SOURCES).map(([k,s])=>`<p class="text-sm">${s.name}: ${Math.round(accOf(k)*100)}% / ${S.record[k].hit}승 ${S.record[k].n-S.record[k].hit}패</p>`).join('')}
    <div class="h mt-3">🏁 최종 순위</div>${rows.map((r,i)=>`<p class="text-sm num">${i+1}위 ${r.name} ${money(r.v)}</p>`).join('')}
-   ${warBtn}<button class="btn on w-full mt-4" onclick="newGame()">다시 도전 (이번엔 진짜 다름)</button>`;
+   ${warBtn}<button class="btn w-full mt-3" onclick="Ranking.open()">🏆 랭킹 보기</button><button class="btn on w-full mt-4" onclick="newGame()">다시 도전 (이번엔 진짜 다름)</button>`;
   $('modal').classList.remove('hidden');
   line($('curve'),S.curve);
 }
@@ -497,5 +499,6 @@ window.addEventListener('resize',()=>S&&render());
 <script src="config.js"></script>
 <script src="meta.js"></script>
 <script src="war.js"></script>
+<script src="ranking.js"></script>
 </body>
 </html>

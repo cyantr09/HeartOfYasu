@@ -5,12 +5,14 @@ const Meta = (() => {
   let data = blank(), db = null, user = null, synced = false;
 
   const num = v => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+  const better = (a, b) => (!b || (a && a.score >= b.score) ? a || null : b);
   // 두 기록을 합칠 때 큰 값을 남기므로, 같은 기록을 여러 번 합쳐도 늘어나지 않는다
   function merge(a, b) {
     const titles = { ...a.titles };
     Object.entries(b.titles || {}).forEach(([k, n]) => titles[k] = Math.max(num(titles[k]), num(n)));
     return { owner: a.owner, titles, best: Math.max(num(a.best), num(b.best)),
-      runs: Math.max(num(a.runs), num(b.runs)), warWins: Math.max(num(a.warWins), num(b.warWins)) };
+      runs: Math.max(num(a.runs), num(b.runs)), warWins: Math.max(num(a.warWins), num(b.warWins)),
+      bestRun: better(a.bestRun, b.bestRun) };
   }
   function loadLocal() {
     try { data = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { data = blank(); }
@@ -29,6 +31,7 @@ const Meta = (() => {
     if (data.owner && data.owner !== user.id) data = blank(); // 다른 계정의 기록은 섞지 않음
     data = merge(data, row?.data || {});
     data.owner = user.id; synced = true; saveLocal(); await push();
+    await Ranking.sync();
   }
   function button() {
     document.getElementById('auth').textContent = user ? '로그아웃' : '구글 로그인';
@@ -59,10 +62,11 @@ const Meta = (() => {
     if (error) toast('로그인 실패: ' + error.message);
   }
 
-  function record(title, assets) {
+  function record(title, assets, run) {
+    if (run) data.bestRun = better(data.bestRun, { score: Math.max(0, Math.round(run.score)), risk: run.risk, title });
     data.titles[title] = num(data.titles[title]) + 1;
     data.best = Math.max(data.best, Math.round(assets)); data.runs++;
-    saveLocal(); push();
+    saveLocal(); push(); Ranking.sync();
   }
   function warWin() { data.warWins++; saveLocal(); push(); }
   const warUnlocked = () => Object.keys(data.titles).some(t => t.includes('도박꾼') || t.includes('파산'));
@@ -82,5 +86,6 @@ const Meta = (() => {
       `<button class="btn w-full mt-2" onclick="document.getElementById('titles').classList.add('hidden')">닫기</button>`;
     el.classList.remove('hidden');
   }
-  return { init, toggleAuth, record, warWin, warUnlocked, showTitles, merge };
+  const session = () => ({ db, user }), bestRun = () => data.bestRun || null;
+  return { session, bestRun, init, toggleAuth, record, warWin, warUnlocked, showTitles, merge };
 })();

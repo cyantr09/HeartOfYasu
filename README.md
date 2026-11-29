@@ -1,7 +1,7 @@
 # HeartOfYasu
 
 ## Supabase + 구글 로그인 설정
-1. Supabase 프로젝트를 만들고 SQL Editor에서 `supabase/schema.sql` 실행
+1. Supabase 프로젝트를 만들고 SQL Editor에서 `supabase/schema.sql`, `supabase/ranking.sql` 실행
 2. Google Cloud의 Google Auth Platform → Clients 에서 "웹 애플리케이션" OAuth 클라이언트 생성
    - 승인된 JavaScript 원본: `https://cyantr09.github.io`
    - 승인된 리디렉션 URI: Supabase의 Google 제공자 설정 화면에 표시되는 Callback URL
