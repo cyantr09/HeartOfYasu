@@ -83,7 +83,7 @@ const War = (() => {
       <p class="font-bold">${b.name}</p><p class="text-xs italic text-slate-400 mb-2">${b.tell}</p>
       <div class="grid grid-cols-2 gap-3 text-center mb-3"><div><p class="text-xs">상대 이마의 패 · 칩 ${G.foe}</p>${card(G.theirs)}</div><div><p class="text-xs">내 패 · 칩 ${G.me}</p>${card(G.done ? G.mine : '?')}</div></div>
       <p class="num text-sm mb-2">판돈 ${G.pot} · 상대 추가 베팅 ${G.foeBet}${G.shuffled ? ' · 🔀 새로 섞음' : ''}</p>
-      ${G.done ? `<p class="text-amber-300 text-sm mb-2">${G.msg}</p>` : '<p class="text-[11px] text-slate-500 mb-2">참가비 ${G.ante}칩(3판마다 10칩 인상). 레이즈는 콜 후 최대 200칩 추가.</p>'}
+      ${G.done ? `<p class="text-amber-300 text-sm mb-2">${G.msg}</p>` : `<p class="text-[11px] text-slate-500 mb-2">참가비 ${G.ante}칩(3판마다 10칩 인상). 레이즈는 콜 후 최대 200칩 추가.</p>`}
       ${actions}<button class="btn w-full mt-2" onclick="War.close()">나가기</button>`;
   }
   return { open, close, deal, act, nextBoss, state: () => G };
