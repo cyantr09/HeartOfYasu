@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>야수 거래소</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#090d16;color:#e2e8f0;font-family:-apple-system,'Noto Sans KR',sans-serif;font-size:14px;padding:8px max(10px,env(safe-area-inset-right)) 24px max(10px,env(safe-area-inset-left))}
+button,input{font:inherit;color:inherit;border-radius:8px;border:1px solid #334155;background:#1e293b;min-height:40px;padding:6px 10px}
+button{font-weight:700;cursor:pointer;white-space:nowrap;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:disabled{opacity:.35}
+input{background:#020617;font-size:16px;width:100%}
+a{color:#fbbf24}
+.num{font-variant-numeric:tabular-nums}
+.up{color:#fb7185}.down{color:#60a5fa}
+.on{background:#fbbf24;color:#0f172a;border-color:#fbbf24}
+.row{display:flex;gap:6px;align-items:center}.row>button{flex:1;min-width:0}
+.box{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:10px;min-width:0}
+.muted{color:#94a3b8;font-size:12px}
+main{max-width:1180px;margin:0 auto;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+header,#status,#gate,footer{grid-column:1/-1}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#status{background:#7f1d1d;border-radius:8px;padding:8px 10px;font-weight:700}
+#stocks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#stocks button{white-space:normal;font-size:12px;line-height:1.4;text-align:left;padding:5px 7px}
+#stocks .sel{border-color:#fbbf24;border-width:2px}
+#chart{width:100%;height:300px;background:#020617;border-radius:8px;display:block;margin-top:6px}
+#feed{max-height:420px;overflow-y:auto}
+.item{padding:7px 2px;border-bottom:1px solid #1f2937;line-height:1.45}
+.tag{display:inline-block;font-size:11px;border-radius:4px;background:#334155;padding:0 5px;margin-right:4px}
+.me{background:#451a03;border-radius:6px;padding-left:6px;padding-right:6px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#475569;border-radius:20px;padding:9px 16px;font-weight:700;display:none;z-index:9;width:max-content;max-width:92%}
+@media (min-width:900px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <div><b style="font-size:18px">🏙️ 야수 거래소</b> <span class="muted">24시간 가상 증시 · 5초 갱신</span></div>
+  <div class="row"><a href="./" style="font-size:13px">게임 메인</a><button id="auth">구글 로그인</button></div>
+ </header>
+ <div id="status" hidden></div>
+ <section id="gate" class="box" hidden></section>
+
+ <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+  <section class="box num" id="account" hidden>
+   <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+    <div><div class="muted">순자산</div><b id="net" style="font-size:22px"></b> <span id="ret"></span></div>
+    <div><div class="muted">현금</div><b id="cash" style="font-size:18px;color:#fbbf24"></b></div>
+   </div>
+  </section>
+  <section class="box">
+   <div id="stocks"></div>
+   <div class="row" style="justify-content:space-between">
+    <div style="min-width:0"><b id="sname"></b> <span id="sprice" class="num" style="font-size:18px;font-weight:800"></span><div id="sdesc" class="muted"></div></div>
+    <div class="row" style="flex:none"><button id="m5s">5초</button><button id="m1m">1분봉</button></div>
+   </div>
+   <canvas id="chart"></canvas>
+   <div id="trade" hidden style="margin-top:8px">
+    <div id="mine" class="muted num" style="margin-bottom:6px"></div>
+    <div class="row"><input id="qty" type="number" inputmode="numeric" min="1" step="1" placeholder="수량(주)"></div>
+    <div class="row" style="margin-top:6px"><span class="muted">살 때</span><button data-buy=".1">10%</button><button data-buy=".25">25%</button><button data-buy=".5">50%</button><button data-buy="1">최대</button></div>
+    <div class="row" style="margin-top:6px"><span class="muted">팔 때</span><button data-sell=".25">25%</button><button data-sell=".5">50%</button><button data-sell="1">전량</button></div>
+    <div id="estimate" class="muted num" style="margin:6px 0">수량을 입력하거나 비율을 고르세요</div>
+    <div class="row"><button id="buy" style="background:#be123c;min-height:48px">매수</button><button id="sell" style="background:#1d4ed8;min-height:48px">매도</button></div>
+    <p class="muted" style="margin-top:6px">주문은 서버에 도착한 순간의 가격으로 체결돼요. 화면 가격과 다를 수 있습니다. 수수료 0.1%</p>
+   </div>
+  </section>
+ </div>
+
+ <section class="box">
+  <div class="row" id="tabs" style="margin-bottom:6px"><button data-tab="news" class="on">📰 뉴스</button><button data-tab="hold">💼 보유</button><button data-tab="rank">🏆 랭킹</button><button data-tab="log">🧾 거래</button></div>
+  <div id="feed" class="num"></div>
+ </section>
+ <footer class="muted" style="text-align:center">가상의 게임이며 회사·종목·뉴스는 모두 허구입니다. 투자 조언이 아닙니다. 게임 머니는 현금 가치가 없고 구매·환전할 수 없습니다.<br>문의: 인스타그램 <a href="https://www.instagram.com/_cyan09/" target="_blank" rel="noopener noreferrer">@_cyan09</a> · <a href="privacy.html">개인정보 처리 안내</a></footer>
+</main>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+// 이 화면은 보여주기만 한다. 가격·잔액·체결은 모두 서버(DB 함수)가 결정한다.
+const POLL_MS=5000, RANK_MS=30000;
+const $=id=>document.getElementById(id);
+const won=v=>Math.round(v).toLocaleString('ko-KR')+'원';
+const pct=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
+const clock=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+let db=null,user=null,snap=null,sel='FIRE',mode='5s',series=[],news=[],newsId=0,board=null,tab='news',gen=0,loading=false,again=false,ordering=false,joined=null,rankAt=0,toastT;
+
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2800);}
+function status(m){$('status').hidden=!m;$('status').textContent=m||'';}
+const stockOf=s=>snap.stocks.find(x=>x.symbol===s);
+const holding=s=>snap?.wallet?.holdings.find(h=>h.symbol===s);
+const netWorth=()=>snap.wallet.cash+snap.wallet.holdings.reduce((a,h)=>a+h.qty*stockOf(h.symbol).price,0);
+
+// 종목·차트 종류·로그인이 바뀌면 처음부터 다시 받는다
+function reset(){gen++;series=[];load();}
+
+async function load(){
+ if(!db)return;
+ if(loading){again=true;return;}
+ loading=true;
+ const g=gen,last=series.at(-1);
+ try{
+  const {data,error}=await db.rpc('market_snapshot',{p_symbol:sel,p_mode:mode,p_after:last?last[0]:null,p_news_after:newsId});
+  if(error){status(error.code==='PGRST202'?'🚧 거래소 준비 중입니다. (서버 설정 필요)':'📡 서버 연결 실패. 다시 시도합니다.');return;}
+  if(g!==gen)return;
+  snap=data;
+  data.series.forEach(p=>{const i=series.findIndex(q=>q[0]===p[0]);if(i>=0)series[i]=p;else series.push(p);});
+  series=series.slice(mode==='5s'?-120:-90);
+  const fresh=data.news.filter(n=>n.id>newsId);
+  if(fresh.length){
+   // 액면분할·상장폐지는 과거 차트가 바뀌므로 다시 받는다
+   const rewrite=newsId>0&&fresh.some(n=>n.symbol===sel&&(n.kind==='공시'||n.headline.includes('상장폐지')));
+   if(newsId>0)toast(`📰 ${fresh[0].headline}`);
+   newsId=Math.max(...fresh.map(n=>n.id));news=[...fresh,...news].slice(0,40);
+   if(rewrite){series=[];gen++;again=true;}
+  }
+  const age=new Date(data.now)-new Date(data.last_tick);
+  status(age>30000?'⏸ 장 점검 중: 시세가 멈춰 있어 주문할 수 없습니다.':'');
+  if(Date.now()-rankAt>RANK_MS)await loadRank();
+  paint();
+ }catch(e){status('📡 서버 연결 실패. 다시 시도합니다.');}
+ finally{loading=false;if(again){again=false;load();}}
+}
+async function loadRank(){const {data,error}=await db.rpc('market_leaderboard');if(!error){board=data;rankAt=Date.now();}}
+
+// ---------- 참가 절차: 로그인 → 닉네임 → 시드머니 ----------
+async function gate(){
+ const box=$('gate');
+ const showBox=(...c)=>{box.replaceChildren(...c);box.hidden=false;};
+ $('auth').textContent=user?'로그아웃':'구글 로그인';
+ if(!user){joined=null;return showBox(el('b','💰 로그인하면 시드머니 1,000만 원(게임 머니)을 드려요'),el('p','지금은 구경 모드입니다. 시세와 뉴스, 랭킹은 볼 수 있어요.','muted'));}
+ if(snap?.wallet){box.hidden=true;return;}
+ const uid=user.id;
+ const {data:row,error}=await db.from('rankings').select('nickname').eq('user_id',uid).maybeSingle();
+ if(user?.id!==uid)return;
+ if(error)return showBox(el('p','닉네임 정보를 불러오지 못했습니다. 새로고침해 주세요.'));
+ if(!row){
+  const input=el('input');input.maxLength=12;input.placeholder='한글·영문·숫자·_ 2~12자';
+  const b=el('button','닉네임 만들기','on');
+  b.onclick=async()=>{const nickname=input.value.trim();
+   if(!/^[가-힣A-Za-z0-9_]{2,12}$/.test(nickname))return toast('닉네임은 한글·영문·숫자·_ 2~12자입니다.');
+   if(!confirm(`닉네임 "${nickname}"(으)로 정할까요?\n한 번 정하면 바꿀 수 없습니다.`))return;
+   b.disabled=true;const res=await db.from('rankings').insert({user_id:uid,nickname});b.disabled=false;
+   if(res.error)return toast(res.error.code==='23505'?'이미 사용 중인 닉네임입니다.':'닉네임 저장 실패');
+   gate();};
+  return showBox(el('b','🪪 야수 닉네임 만들기 (변경 불가)'),el('p','닉네임은 모두에게 공개됩니다. 실명 등 개인정보는 쓰지 마세요.','muted'),input,b);
+ }
+ const b=el('button','💰 시드머니 1,000만 원 받고 입장','on');
+ b.onclick=async()=>{b.disabled=true;const res=await db.rpc('market_join');b.disabled=false;
+  if(res.error)return toast(res.error.message);
+  toast('입장 완료! 시드머니가 지급됐습니다.');rankAt=0;await load();gate();};
+ showBox(el('b',`${row.nickname}님, 환영합니다`),el('p','시드머니는 계정당 한 번만 지급돼요. 닉네임과 순자산·손익은 랭킹에 공개됩니다(랭킹 숨기기 설정을 따릅니다).','muted'),b);
+}
+
+// ---------- 주문 ----------
+const qtyValue=()=>{const v=Number($('qty').value);return Number.isInteger(v)&&v>0?v:0;};
+function estimate(){
+ if(!snap)return;const q=qtyValue(),price=stockOf(sel).price,amt=q*price;
+ $('estimate').textContent=q?`${q.toLocaleString()}주 × ${won(price)} ≈ ${won(amt)} (수수료 약 ${won(Math.ceil(amt*.001))})`:'수량을 입력하거나 비율을 고르세요';
+}
+async function trade(side){
+ if(ordering||!snap?.wallet)return;
+ const qty=qtyValue(),symbol=sel;if(!qty)return toast('수량을 입력해 주세요.');
+ ordering=true;paint();
+ try{
+  const {data,error}=await db.rpc('market_trade',{p_symbol:symbol,p_side:side,p_qty:qty});
+  if(error)toast(error.message);
+  else{toast(`${side==='buy'?'매수':'매도'} 체결 ${data.qty}주 @ ${won(data.price)}${data.pnl===null?'':` · 손익 ${won(data.pnl)}`}`);$('qty').value='';rankAt=0;}
+ }catch(e){toast('주문 결과를 확인하지 못했습니다. 거래 내역을 확인한 뒤 다시 주문하세요.');}
+ finally{ordering=false;load();}
+}
+
+// ---------- 화면 ----------
+function paint(){
+ if(!snap)return;
+ const s=stockOf(sel),w=snap.wallet;
+ // 버튼은 한 번만 만든다. 매번 새로 만들면 갱신 순간의 터치가 씹힐 수 있다
+ if(!$('stocks').children.length)snap.stocks.forEach(x=>{const btn=el('button',undefined,'num');btn.dataset.s=x.symbol;btn.append(el('div'),el('div'),el('div'));
+  btn.onclick=()=>{if(sel===x.symbol)return;sel=x.symbol;$('qty').value='';paint();reset();};$('stocks').appendChild(btn);});
+ snap.stocks.forEach(x=>{const btn=$('stocks').querySelector(`[data-s="${x.symbol}"]`),ch=x.price/x.ref-1,[n,p,c]=btn.children;
+  btn.className='num'+(x.symbol===sel?' sel':'');n.textContent=(holding(x.symbol)?'📌':'')+x.name;p.textContent=won(x.price);c.textContent=pct(ch);c.className=ch>0?'up':ch<0?'down':'';});
+ $('sname').textContent=s.name;$('sprice').textContent=won(s.price);$('sdesc').textContent=`${s.sector} · ${s.descr}`;
+ $('m5s').className=mode==='5s'?'on':'';$('m1m').className=mode==='1m'?'on':'';
+ $('account').hidden=$('trade').hidden=!w;
+ if(w){
+  const net=netWorth(),h=holding(sel);
+  $('gate').hidden=true;
+  $('net').textContent=won(net);$('ret').textContent=pct(net/w.seed-1);$('ret').className=net>=w.seed?'up':'down';$('cash').textContent=won(w.cash);
+  $('mine').textContent=h?`보유 ${h.qty.toLocaleString()}주 · 평단 ${won(h.cost/h.qty)} (수수료 포함) · 평가손익 ${won(h.qty*s.price-h.cost)} (${pct(h.qty*s.price/h.cost-1)})`:'이 종목은 보유하고 있지 않아요';
+  const stopped=new Date(snap.now)-new Date(snap.last_tick)>30000;
+  $('buy').disabled=ordering||stopped;$('sell').disabled=ordering||stopped||!h;
+ }
+ estimate();feed();draw();
+}
+function item(top,sub,cls=''){const d=el('div',undefined,'item '+cls);d.append(el('div',top));if(sub)d.append(el('div',sub,'muted'));return d;}
+function feed(){
+ let rows=[];
+ if(tab==='news')rows=news.map(n=>{const d=el('div',undefined,'item');const t=el('div');t.append(el('span',n.kind,'tag'),document.createTextNode(n.headline));d.append(t,el('div',clock(n.at),'muted'));return d;});
+ if(tab==='hold')rows=(snap.wallet?.holdings||[]).map(h=>{const x=stockOf(h.symbol),v=h.qty*x.price;return item(`${x.name} ${h.qty.toLocaleString()}주 · ${won(v)}`,`평가손익 ${won(v-h.cost)} (${pct(v/h.cost-1)})`);});
+ if(tab==='log')rows=(snap.wallet?.trades||[]).map(([at,sym,side,qty,price,pnl])=>item(`${{buy:'매수',sell:'매도',delist:'⚰️ 상장폐지'}[side]} ${stockOf(sym).name} ${qty.toLocaleString()}주${side==='delist'?'':' @ '+won(price)}`,`${clock(at)}${pnl===null?'':' · 손익 '+won(pnl)}`));
+ if(tab==='rank'&&board){
+  rows=board.top.map(r=>item(`${['🥇','🥈','🥉'][r.pos-1]||r.pos+'위'} ${r.nickname} · ${won(r.net)}`,`시드 대비 ${pct(r.net/r.seed-1)}`,r.me?'me':''));
+  rows.unshift(el('p',`참가자 ${board.players}명 · 순자산 상위 30명 · 30초마다 갱신${board.me?` · 내 순위 ${board.me.pos}위`:''}`,'muted'));
+ }
+ if(!rows.length)rows=[el('p',{news:'아직 뉴스가 없어요. 곧 사건이 터집니다.',hold:'보유 종목이 없어요.',rank:'랭킹을 불러오는 중...',log:'거래 내역이 없어요.'}[tab],'muted')];
+ $('feed').replaceChildren(...rows);
+}
+function draw(){
+ const c=$('chart'),w=c.clientWidth,h=c.clientHeight,d=window.devicePixelRatio||1;if(!w)return;
+ c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);x.font='11px sans-serif';
+ if(series.length<2){x.fillStyle='#94a3b8';x.fillText('차트 데이터를 모으는 중...',12,22);return;}
+ const candle=mode==='1m';
+ const vals=series.flatMap(p=>candle?[p[2],p[3]]:[p[1]]);
+ const hd=holding(sel);
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo||hi*.01)*.1;lo-=pad;hi+=pad;
+ const right=70,Y=v=>10+(hi-v)/(hi-lo)*(h-30),W=w-right;
+ x.fillStyle='#64748b';x.strokeStyle='#1e293b';
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;x.beginPath();x.moveTo(0,Y(v));x.lineTo(W,Y(v));x.stroke();x.fillText(Math.round(v).toLocaleString(),W+4,Y(v)+4);}
+ if(candle){const cw=W/Math.max(30,series.length);series.forEach(([,o,hh,l,cl],i)=>{const cx=i*cw+cw/2;x.strokeStyle=x.fillStyle=cl>=o?'#fb7185':'#60a5fa';
+   x.beginPath();x.moveTo(cx,Y(hh));x.lineTo(cx,Y(l));x.stroke();x.fillRect(cx-cw*.35,Math.min(Y(o),Y(cl)),cw*.7,Math.max(1,Math.abs(Y(o)-Y(cl))));});}
+ else{x.strokeStyle=series.at(-1)[1]>=series[0][1]?'#fb7185':'#60a5fa';x.lineWidth=2;x.beginPath();series.forEach((p,i)=>{const px=i/(series.length-1)*(W-4);i?x.lineTo(px,Y(p[1])):x.moveTo(px,Y(p[1]));});x.stroke();x.lineWidth=1;}
+ if(hd){const avg=hd.cost/hd.qty;if(avg>lo&&avg<hi){x.setLineDash([4,4]);x.strokeStyle='#fbbf24';x.beginPath();x.moveTo(0,Y(avg));x.lineTo(W,Y(avg));x.stroke();x.setLineDash([]);x.fillStyle='#fbbf24';x.fillText('내 평단',4,Y(avg)-4);}}
+ x.fillStyle='#64748b';x.fillText(clock(series[0][0]),2,h-5);x.fillText(clock(series.at(-1)[0]),W-52,h-5);
+}
+
+function init(){
+ const c=window.CONFIG||{};
+ if(!c.SUPABASE_URL||!window.supabase)return status('서버 설정을 불러오지 못했습니다. 새로고침해 주세요.');
+ db=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_KEY);
+ $('auth').onclick=async()=>{
+  const res=user?await db.auth.signOut():await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  if(res.error)toast('실패: '+res.error.message);};
+ let started=false;
+ db.auth.onAuthStateChange((_e,session)=>{
+  const next=session?.user||null;if(started&&next?.id===user?.id)return;
+  started=true;user=next;snap=null;rankAt=0;$('account').hidden=$('trade').hidden=true;
+  setTimeout(async()=>{gen++;series=[];await load();gate();},0);});
+ $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$('tabs').querySelectorAll('button').forEach(q=>q.className=q===b?'on':'');if(snap)feed();});
+ ['5s','1m'].forEach(m=>$('m'+m).onclick=()=>{if(mode===m)return;mode=m;paint();reset();});
+ document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{if(!snap?.wallet)return;
+  // 가격이 조금 올라도 체결되도록 1% 여유를 둔다
+  const n=Math.floor(snap.wallet.cash*Number(b.dataset.buy)/(stockOf(sel).price*1.011));$('qty').value=n||'';if(!n)toast('살 수 있는 수량이 없어요.');estimate();});
+ document.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const h=holding(sel);if(!h)return toast('보유 수량이 없어요.');$('qty').value=Math.max(1,Math.floor(h.qty*Number(b.dataset.sell)));estimate();});
+ $('qty').oninput=estimate;$('buy').onclick=()=>trade('buy');$('sell').onclick=()=>trade('sell');
+ // 보고 있을 때만 갱신해 데이터를 아낀다
+ setInterval(()=>{if(!document.hidden)load();},POLL_MS);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)reset();});
+ window.addEventListener('resize',()=>snap&&draw());
+}
+init();
+</script>
+</body>
+</html>
