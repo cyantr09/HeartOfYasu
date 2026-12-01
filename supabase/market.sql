@@ -304,12 +304,22 @@ create or replace function public.market_leaderboard() returns jsonb language sq
     'players', (select count(*) from ranked))
 $$;
 
--- 함수 실행 권한: 기본(PUBLIC) 권한을 모두 회수한 뒤 공개 함수만 허용
-revoke execute on function public.market_gauss(), public.market_post(text,text,text), public.market_shock(jsonb,numeric,numeric,numeric),
-  public.market_single_news(), public.market_chain_defs(), public.market_is_open(timestamptz), public.market_chain_step(), public.market_tick(),
-  public.market_snapshot(text,text,timestamptz,bigint), public.market_join(), public.market_trade(text,text,bigint), public.market_leaderboard()
-  from public, anon, authenticated;
-grant execute on function public.market_snapshot(text,text,timestamptz,bigint), public.market_leaderboard() to anon, authenticated;
-grant execute on function public.market_join(), public.market_trade(text,text,bigint) to authenticated;
-
 select public.market_tick();
+
+-- 함수 실행 권한. 회수와 부여를 한 블록으로 묶어 하나만 적용되는 일이 없게 한다
+do $$ begin
+  revoke execute on function public.market_gauss(), public.market_post(text,text,text), public.market_shock(jsonb,numeric,numeric,numeric),
+    public.market_single_news(), public.market_chain_defs(), public.market_is_open(timestamptz), public.market_chain_step(), public.market_tick(),
+    public.market_snapshot(text,text,timestamptz,bigint), public.market_join(), public.market_trade(text,text,bigint), public.market_leaderboard()
+    from public, anon, authenticated;
+  grant execute on function public.market_snapshot(text,text,timestamptz,bigint), public.market_leaderboard() to anon, authenticated;
+  grant execute on function public.market_join(), public.market_trade(text,text,bigint) to authenticated;
+end $$;
+notify pgrst, 'reload schema';
+
+-- 실행 결과: 네 칸이 모두 true면 정상
+select
+  has_function_privilege('anon', 'public.market_snapshot(text,text,timestamptz,bigint)', 'execute') as "구경_시세",
+  has_function_privilege('anon', 'public.market_leaderboard()', 'execute') as "구경_랭킹",
+  has_function_privilege('authenticated', 'public.market_trade(text,text,bigint)', 'execute') as "로그인_매매",
+  not has_function_privilege('anon', 'public.market_tick()', 'execute') as "시장조작_차단";
