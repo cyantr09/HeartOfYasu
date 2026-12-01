@@ -90,6 +90,8 @@ const clock=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-
 let db=null,user=null,snap=null,sel='FIRE',mode='5s',series=[],news=[],newsId=0,board=null,tab='news',gen=0,loading=false,again=false,ordering=false,joined=null,rankAt=0,toastT;
 
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+// 원인을 알 수 있게 오류 코드와 내용을 함께 보여준다
+const detail=e=>` [${e?.code||e?.name||'?'}] ${String(e?.message||e).slice(0,160)}`;
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2800);}
 function status(m){$('status').hidden=!m;$('status').textContent=m||'';}
 const stockOf=s=>snap.stocks.find(x=>x.symbol===s);
@@ -106,7 +108,7 @@ async function load(){
  const g=gen,last=series.at(-1);
  try{
   const {data,error}=await db.rpc('market_snapshot',{p_symbol:sel,p_mode:mode,p_after:last?last[0]:null,p_news_after:newsId});
-  if(error){status(error.code==='PGRST202'?'🚧 거래소 준비 중입니다. (서버 설정 필요)':'📡 서버 연결 실패. 다시 시도합니다.');return;}
+  if(error){status((error.code==='PGRST202'?'🚧 거래소 준비 중입니다. (서버 설정 필요)':'📡 서버 연결 실패. 다시 시도합니다.')+detail(error));return;}
   if(g!==gen)return;
   snap=data;
   data.series.forEach(p=>{const i=series.findIndex(q=>q[0]===p[0]);if(i>=0)series[i]=p;else series.push(p);});
@@ -123,7 +125,7 @@ async function load(){
   status(age>30000?'⏸ 장 점검 중: 시세가 멈춰 있어 주문할 수 없습니다.':'');
   if(Date.now()-rankAt>RANK_MS)await loadRank();
   paint();
- }catch(e){status('📡 서버 연결 실패. 다시 시도합니다.');}
+ }catch(e){console.error(e);status('⚠️ 화면 처리 오류. 다시 시도합니다.'+detail(e));}
  finally{loading=false;if(again){again=false;load();}}
 }
 async function loadRank(){const {data,error}=await db.rpc('market_leaderboard');if(!error){board=data;rankAt=Date.now();}}
