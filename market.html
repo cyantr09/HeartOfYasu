@@ -38,7 +38,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:sp
 <body>
 <main>
  <header>
-  <div><b style="font-size:18px">🏙️ 야수 거래소</b> <span class="muted">24시간 가상 증시 · 5초 갱신</span></div>
+  <div><b style="font-size:18px">🏙️ 야수 거래소</b> <span class="muted">매일 08:00~24:00 (한국 시간) · 5초 갱신</span></div>
   <div class="row"><a href="./" style="font-size:13px">게임 메인</a><button id="auth">구글 로그인</button></div>
  </header>
  <div id="status" hidden></div>
@@ -82,12 +82,12 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:sp
 <script src="config.js"></script>
 <script>
 // 이 화면은 보여주기만 한다. 가격·잔액·체결은 모두 서버(DB 함수)가 결정한다.
-const POLL_MS=5000, RANK_MS=30000;
+const POLL_MS=5000, CLOSED_POLL_MS=60000, RANK_MS=30000;
 const $=id=>document.getElementById(id);
 const won=v=>Math.round(v).toLocaleString('ko-KR')+'원';
 const pct=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
 const clock=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-let db=null,user=null,snap=null,sel='FIRE',mode='5s',series=[],news=[],newsId=0,board=null,tab='news',gen=0,loading=false,again=false,ordering=false,joined=null,rankAt=0,toastT;
+let polledAt=0,db=null,user=null,snap=null,sel='FIRE',mode='5s',series=[],news=[],newsId=0,board=null,tab='news',gen=0,loading=false,again=false,ordering=false,joined=null,rankAt=0,toastT;
 
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 // 원인을 알 수 있게 오류 코드와 내용을 함께 보여준다
@@ -104,7 +104,7 @@ function reset(){gen++;series=[];load();}
 async function load(){
  if(!db)return;
  if(loading){again=true;return;}
- loading=true;
+ loading=true;polledAt=Date.now();
  const g=gen,last=series.at(-1);
  try{
   const {data,error}=await db.rpc('market_snapshot',{p_symbol:sel,p_mode:mode,p_after:last?last[0]:null,p_news_after:newsId});
@@ -122,7 +122,7 @@ async function load(){
    if(rewrite){series=[];gen++;again=true;}
   }
   const age=new Date(data.now)-new Date(data.last_tick);
-  status(age>30000?'⏸ 장 점검 중: 시세가 멈춰 있어 주문할 수 없습니다.':'');
+  status(data.open===false?'🌙 장 마감: 매일 08:00~24:00(한국 시간)에 열려요. 시세는 멈춰 있고 주문할 수 없습니다.':age>30000?'⏸ 장 점검 중: 시세가 멈춰 있어 주문할 수 없습니다.':'');
   if(Date.now()-rankAt>RANK_MS)await loadRank();
   paint();
  }catch(e){console.error(e);status('⚠️ 화면 처리 오류. 다시 시도합니다.'+detail(e));}
@@ -194,7 +194,7 @@ function paint(){
   $('gate').hidden=true;
   $('net').textContent=won(net);$('ret').textContent=pct(net/w.seed-1);$('ret').className=net>=w.seed?'up':'down';$('cash').textContent=won(w.cash);
   $('mine').textContent=h?`보유 ${h.qty.toLocaleString()}주 · 평단 ${won(h.cost/h.qty)} (수수료 포함) · 평가손익 ${won(h.qty*s.price-h.cost)} (${pct(h.qty*s.price/h.cost-1)})`:'이 종목은 보유하고 있지 않아요';
-  const stopped=new Date(snap.now)-new Date(snap.last_tick)>30000;
+  const stopped=snap.open===false||new Date(snap.now)-new Date(snap.last_tick)>30000;
   $('buy').disabled=ordering||stopped;$('sell').disabled=ordering||stopped||!h;
  }
  estimate();feed();draw();
@@ -250,7 +250,8 @@ function init(){
  document.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const h=holding(sel);if(!h)return toast('보유 수량이 없어요.');$('qty').value=Math.max(1,Math.floor(h.qty*Number(b.dataset.sell)));estimate();});
  $('qty').oninput=estimate;$('buy').onclick=()=>trade('buy');$('sell').onclick=()=>trade('sell');
  // 보고 있을 때만 갱신해 데이터를 아낀다
- setInterval(()=>{if(!document.hidden)load();},POLL_MS);
+ // 장 마감 중에는 1분에 한 번만 확인한다
+ setInterval(()=>{if(!document.hidden&&(snap?.open!==false||Date.now()-polledAt>=CLOSED_POLL_MS))load();},POLL_MS);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reset();});
  window.addEventListener('resize',()=>snap&&draw());
 }

@@ -121,10 +121,16 @@ begin
   end loop;
 end $$;
 
+-- 장 운영 시간: 매일 한국 시간 08:00 ~ 24:00
+create or replace function public.market_is_open(p_at timestamptz default clock_timestamp()) returns boolean
+language sql stable set search_path = '' as
+$$ select extract(hour from p_at at time zone 'Asia/Seoul') >= 8 $$;
+
 -- 5초마다 한 번 실행. 사용자의 자산이나 보유 종목은 읽지 않는다
 create or replace function public.market_tick() returns void language plpgsql set search_path = '' as $$
 declare s record; w record; v_tick bigint; v_now timestamptz := clock_timestamp(); v_ret numeric; v_new numeric; v_p bigint; v_old numeric; v_chain text;
 begin
+  if not public.market_is_open() then return; end if;   -- 밤에는 아무것도 쓰지 않음
   if not pg_try_advisory_xact_lock(727001) then return; end if;
   update public.market_state set tick = tick + 1, last_tick = v_now where id = 1 returning tick into v_tick;
 
@@ -230,9 +236,10 @@ begin
   end if;
   select jsonb_build_object(
     'now', clock_timestamp(),
+    'open', public.market_is_open(),
     'last_tick', (select last_tick from public.market_state where id = 1),
     'stocks', (select jsonb_agg(jsonb_build_object('symbol', m.symbol, 'name', m.name, 'sector', m.sector, 'descr', m.descr, 'price', round(m.price),
-        'ref', coalesce((select o from public.market_candles c where c.symbol = m.symbol and c.at >= now() - interval '24 hours' order by c.at limit 1), round(m.price))) order by m.sort)
+        'ref', coalesce((select o from public.market_candles c where c.symbol = m.symbol and c.at >= (select date_trunc('day', last_tick at time zone 'Asia/Seoul') at time zone 'Asia/Seoul' from public.market_state where id = 1) order by c.at limit 1), round(m.price))) order by m.sort)
       from public.market_stocks m),
     'series', v_series,
     'news', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'at', at, 'kind', kind, 'headline', headline, 'symbol', symbol) order by id desc), '[]')
@@ -255,6 +262,7 @@ create or replace function public.market_trade(p_symbol text, p_side text, p_qty
 declare v_uid uuid := auth.uid(); w public.wallets; h public.holdings; v_price bigint; v_amount bigint; v_fee bigint; v_cost bigint; v_pnl bigint := null;
 begin
   if v_uid is null then raise exception '로그인이 필요합니다'; end if;
+  if not public.market_is_open() then raise exception '장 마감: 매일 08:00~24:00(한국 시간)에 거래할 수 있습니다'; end if;
   if p_side is null or p_side not in ('buy', 'sell') or p_qty is null or p_qty < 1 or p_qty > 10000000 then raise exception '잘못된 주문입니다'; end if;
   select * into w from public.wallets where user_id = v_uid for update;   -- 동시 주문은 차례로 처리
   if not found then raise exception '거래소에 먼저 참가해 주세요'; end if;
@@ -298,7 +306,7 @@ $$;
 
 -- 함수 실행 권한: 기본(PUBLIC) 권한을 모두 회수한 뒤 공개 함수만 허용
 revoke execute on function public.market_gauss(), public.market_post(text,text,text), public.market_shock(jsonb,numeric,numeric,numeric),
-  public.market_single_news(), public.market_chain_defs(), public.market_chain_step(), public.market_tick(),
+  public.market_single_news(), public.market_chain_defs(), public.market_is_open(timestamptz), public.market_chain_step(), public.market_tick(),
   public.market_snapshot(text,text,timestamptz,bigint), public.market_join(), public.market_trade(text,text,bigint), public.market_leaderboard()
   from public, anon, authenticated;
 grant execute on function public.market_snapshot(text,text,timestamptz,bigint), public.market_leaderboard() to anon, authenticated;

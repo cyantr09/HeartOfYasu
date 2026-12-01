@@ -14,7 +14,7 @@ secret / service_role 키와 Client Secret은 저장소에 올리지 않습니�
 
 ## 야수 거래소 (market.html)
 1. `supabase/ranking.sql` 실행 후 `supabase/market.sql` 실행
-2. `supabase/market_cron.sql` 실행 (5초마다 시장 진행)
+2. `supabase/market_cron.sql` 실행 (5초마다 시장 진행, 운영 시간은 매일 08:00~24:00 KST이며 `market_is_open` 함수에서 정함)
 3. Supabase → Authentication → URL Configuration 의 Redirect URLs에 `https://cyantr09.github.io/HeartOfYasu/market.html` 추가
 4. 무료 플랜은 자동 백업이 없으므로 `wallets`, `holdings`, `rankings` 표를 정기적으로 내보내 보관
 
